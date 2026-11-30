@@ -75,67 +75,113 @@
   </div>
 
   <script>
+    const EMBEDDED_DATA = {
+      "kpis": {
+        "total_records_analyzed": 2793,
+        "heart_disease_prevalence_pct": 51.32,
+        "diabetes_prevalence_pct": 34.9,
+        "zero_anomalies_imputed": 652,
+        "test_prep_score_uplift": 7.63
+      },
+      "hypothesis_tests": [
+        {"study":"Diabetes Glucose vs. Diagnosis","test":"Welch's t-test","metric_comparison":"Diabetic mean 142.3 vs Non-Diabetic 110.6 mg/dL","stat":14.99,"p_value":"8.30e-42","significant":true},
+        {"study":"Heart Disease vs. Max Heart Rate (thalach)","test":"Mann-Whitney U","metric_comparison":"Positive median 162 vs Negative 142 bpm","stat":196385.0,"p_value":"4.79e-43","significant":true},
+        {"study":"Student Test Preparation Uplift","test":"Welch's t-test","metric_comparison":"Completed avg 72.7 vs None 65.0 (+7.6 pts)","stat":8.59,"p_value":"4.43e-17","significant":true}
+      ],
+      "heart_age_bands": [
+        {"age_band":"45 to 59","patients":528,"avg_bp":131.4,"avg_chol":246.6,"avg_max_hr":149.0,"heart_disease_pct":50.76},
+        {"age_band":"60+","patients":309,"avg_bp":136.2,"avg_chol":257.6,"avg_max_hr":140.1,"heart_disease_pct":39.16},
+        {"age_band":"Under 45","patients":188,"avg_bp":124.6,"avg_chol":225.1,"avg_max_hr":164.2,"heart_disease_pct":72.87}
+      ],
+      "heart_chest_pain": [
+        {"chest_pain_type":0,"cases":497,"positive_rate_pct":24.55},
+        {"chest_pain_type":1,"cases":167,"positive_rate_pct":80.24},
+        {"chest_pain_type":2,"cases":284,"positive_rate_pct":77.11},
+        {"chest_pain_type":3,"cases":77,"positive_rate_pct":66.23}
+      ],
+      "diabetes_glucose_bands": [
+        {"glucose_band":"High (126+)","patients":299,"avg_bmi":34.3,"diabetic_pct":59.53},
+        {"glucose_band":"Prediabetic (100-125)","patients":277,"avg_bmi":31.8,"diabetic_pct":27.44},
+        {"glucose_band":"Normal (<100)","patients":192,"avg_bmi":30.4,"diabetic_pct":7.29}
+      ],
+      "student_prep_groups": [
+        {"test_prep":"completed","lunch":"standard","students":227,"avg_math":73.53,"avg_reading":76.22,"avg_writing":76.77},
+        {"test_prep":"none","lunch":"standard","students":418,"avg_math":68.13,"avg_reading":69.18,"avg_writing":67.6},
+        {"test_prep":"completed","lunch":"free/reduced","students":131,"avg_math":63.05,"avg_reading":69.87,"avg_writing":70.35},
+        {"test_prep":"none","lunch":"free/reduced","students":224,"avg_math":56.51,"avg_reading":61.6,"avg_writing":58.74}
+      ]
+    };
+
+    function renderDashboard(d) {
+      const k = d.kpis;
+      const kpis = [
+        { label: "Total Records Analyzed", val: k.total_records_analyzed.toLocaleString() },
+        { label: "Heart Positive Rate", val: k.heart_disease_prevalence_pct + "%" },
+        { label: "Diabetic Rate", val: k.diabetes_prevalence_pct + "%" },
+        { label: "Zero Anomalies Imputed", val: k.zero_anomalies_imputed },
+        { label: "Test Prep Uplift", val: "+" + k.test_prep_score_uplift + " pts" }
+      ];
+      document.getElementById("kpiRow").innerHTML = kpis
+        .map((item) => `<div class="card" style="margin:0"><div class="kpi-label">${item.label}</div><div class="kpi-val">${item.val}</div></div>`)
+        .join("");
+
+      document.getElementById("hypBody").innerHTML = d.hypothesis_tests
+        .map((h) => `<tr><td>${h.study}</td><td>${h.test}</td><td>${h.metric_comparison}</td><td>${h.stat}</td><td>${h.p_value}</td><td><span class="badge">${h.significant ? "Statistically Significant" : "Not Significant"}</span></td></tr>`)
+        .join("");
+
+      new Chart(document.getElementById("glucChart"), {
+        type: "bar",
+        data: {
+          labels: d.diabetes_glucose_bands.map((g) => g.glucose_band),
+          datasets: [{ label: "Diabetic %", data: d.diabetes_glucose_bands.map((g) => g.diabetic_pct), backgroundColor: ["#ec4899", "#a855f7", "#34d399"] }]
+        },
+        options: { plugins: { legend: { labels: { color: "#fdf4ff" } } }, scales: { x: { ticks: { color: "#d8b4fe" } }, y: { ticks: { color: "#d8b4fe" } } } }
+      });
+
+      new Chart(document.getElementById("cpChart"), {
+        type: "bar",
+        data: {
+          labels: d.heart_chest_pain.map((c) => "CP Type " + c.chest_pain_type),
+          datasets: [{ label: "Heart Positive %", data: d.heart_chest_pain.map((c) => c.positive_rate_pct), backgroundColor: "#fb7185" }]
+        },
+        options: { plugins: { legend: { labels: { color: "#fdf4ff" } } }, scales: { x: { ticks: { color: "#d8b4fe" } }, y: { ticks: { color: "#d8b4fe" } } } }
+      });
+
+      new Chart(document.getElementById("stuChart"), {
+        type: "bar",
+        data: {
+          labels: d.student_prep_groups.map((s) => `${s.test_prep} / ${s.lunch}`),
+          datasets: [
+            { label: "Math", data: d.student_prep_groups.map((s) => s.avg_math), backgroundColor: "#ec4899" },
+            { label: "Reading", data: d.student_prep_groups.map((s) => s.avg_reading), backgroundColor: "#a855f7" },
+            { label: "Writing", data: d.student_prep_groups.map((s) => s.avg_writing), backgroundColor: "#34d399" }
+          ]
+        },
+        options: { plugins: { legend: { labels: { color: "#fdf4ff" } } }, scales: { x: { ticks: { color: "#d8b4fe" } }, y: { ticks: { color: "#d8b4fe" } } } }
+      });
+
+      new Chart(document.getElementById("ageChart"), {
+        type: "line",
+        data: {
+          labels: d.heart_age_bands.map((a) => a.age_band),
+          datasets: [
+            { label: "Avg Max HR (bpm)", data: d.heart_age_bands.map((a) => a.avg_max_hr), borderColor: "#34d399", tension: 0.3 },
+            { label: "Heart Disease %", data: d.heart_age_bands.map((a) => a.heart_disease_pct), borderColor: "#ec4899", tension: 0.3 }
+          ]
+        },
+        options: { plugins: { legend: { labels: { color: "#fdf4ff" } } }, scales: { x: { ticks: { color: "#d8b4fe" } }, y: { ticks: { color: "#d8b4fe" } } } }
+      });
+    }
+
     fetch("./summary.json")
-      .then((r) => r.json())
-      .then((d) => {
-        const k = d.kpis;
-        const kpis = [
-          { label: "Total Records Analyzed", val: k.total_records_analyzed.toLocaleString() },
-          { label: "Heart Positive Rate", val: k.heart_disease_prevalence_pct + "%" },
-          { label: "Diabetic Rate", val: k.diabetes_prevalence_pct + "%" },
-          { label: "Zero Anomalies Imputed", val: k.zero_anomalies_imputed },
-          { label: "Test Prep Uplift", val: "+" + k.test_prep_score_uplift + " pts" }
-        ];
-        document.getElementById("kpiRow").innerHTML = kpis
-          .map((item) => `<div class="card" style="margin:0"><div class="kpi-label">${item.label}</div><div class="kpi-val">${item.val}</div></div>`)
-          .join("");
-
-        document.getElementById("hypBody").innerHTML = d.hypothesis_tests
-          .map((h) => `<tr><td>${h.study}</td><td>${h.test}</td><td>${h.metric_comparison}</td><td>${h.stat}</td><td>${h.p_value}</td><td><span class="badge">${h.significant ? "Statistically Significant" : "Not Significant"}</span></td></tr>`)
-          .join("");
-
-        new Chart(document.getElementById("glucChart"), {
-          type: "bar",
-          data: {
-            labels: d.diabetes_glucose_bands.map((g) => g.glucose_band),
-            datasets: [{ label: "Diabetic %", data: d.diabetes_glucose_bands.map((g) => g.diabetic_pct), backgroundColor: ["#ec4899", "#a855f7", "#34d399"] }]
-          },
-          options: { plugins: { legend: { labels: { color: "#fdf4ff" } } }, scales: { x: { ticks: { color: "#d8b4fe" } }, y: { ticks: { color: "#d8b4fe" } } } }
-        });
-
-        new Chart(document.getElementById("cpChart"), {
-          type: "bar",
-          data: {
-            labels: d.heart_chest_pain.map((c) => "CP Type " + c.chest_pain_type),
-            datasets: [{ label: "Heart Positive %", data: d.heart_chest_pain.map((c) => c.positive_rate_pct), backgroundColor: "#fb7185" }]
-          },
-          options: { plugins: { legend: { labels: { color: "#fdf4ff" } } }, scales: { x: { ticks: { color: "#d8b4fe" } }, y: { ticks: { color: "#d8b4fe" } } } }
-        });
-
-        new Chart(document.getElementById("stuChart"), {
-          type: "bar",
-          data: {
-            labels: d.student_prep_groups.map((s) => `${s.test_prep} / ${s.lunch}`),
-            datasets: [
-              { label: "Math", data: d.student_prep_groups.map((s) => s.avg_math), backgroundColor: "#ec4899" },
-              { label: "Reading", data: d.student_prep_groups.map((s) => s.avg_reading), backgroundColor: "#a855f7" },
-              { label: "Writing", data: d.student_prep_groups.map((s) => s.avg_writing), backgroundColor: "#34d399" }
-            ]
-          },
-          options: { plugins: { legend: { labels: { color: "#fdf4ff" } } }, scales: { x: { ticks: { color: "#d8b4fe" } }, y: { ticks: { color: "#d8b4fe" } } } }
-        });
-
-        new Chart(document.getElementById("ageChart"), {
-          type: "line",
-          data: {
-            labels: d.heart_age_bands.map((a) => a.age_band),
-            datasets: [
-              { label: "Avg Max HR (bpm)", data: d.heart_age_bands.map((a) => a.avg_max_hr), borderColor: "#34d399", tension: 0.3 },
-              { label: "Heart Disease %", data: d.heart_age_bands.map((a) => a.heart_disease_pct), borderColor: "#ec4899", tension: 0.3 }
-            ]
-          },
-          options: { plugins: { legend: { labels: { color: "#fdf4ff" } } }, scales: { x: { ticks: { color: "#d8b4fe" } }, y: { ticks: { color: "#d8b4fe" } } } }
-        });
+      .then((r) => {
+        if (!r.ok) throw new Error("Failed to load summary.json");
+        return r.json();
+      })
+      .then((data) => renderDashboard(data))
+      .catch((err) => {
+        console.warn("Falling back to embedded summary data:", err);
+        renderDashboard(EMBEDDED_DATA);
       });
   </script>
 </body>
